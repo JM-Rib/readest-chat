@@ -1,5 +1,6 @@
 import { TextChunk, ScoredChunk, BookIndexMeta, AIConversation, AIMessage } from '../types';
 import { aiLogger } from '../logger';
+import { buildLexicalIndex, lexicalQuery } from '../utils/lexical';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const lunr = require('lunr') as typeof import('lunr');
@@ -9,6 +10,8 @@ const DB_VERSION = 3;
 const CHUNKS_STORE = 'chunks';
 const META_STORE = 'bookMeta';
 const BM25_STORE = 'bm25Indices';
+// Bump when the tokenization in utils/lexical.ts changes; stale indexes are rebuilt from chunks.
+const BM25_VERSION = 2;
 const CONVERSATIONS_STORE = 'conversations';
 const MESSAGES_STORE = 'messages';
 
@@ -172,19 +175,15 @@ class AIStore {
   }
 
   async saveBM25Index(bookHash: string, chunks: TextChunk[]): Promise<void> {
-    const index = lunr(function (this: lunr.Builder) {
-      this.ref('id');
-      this.field('text');
-      this.field('chapterTitle');
-      this.pipeline.remove(lunr.stemmer);
-      this.searchPipeline.remove(lunr.stemmer);
-      for (const chunk of chunks)
-        this.add({ id: chunk.id, text: chunk.text, chapterTitle: chunk.chapterTitle });
-    });
+    const index = buildLexicalIndex(chunks);
     const db = await this.openDB();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(BM25_STORE, 'readwrite');
-      tx.objectStore(BM25_STORE).put({ bookHash, serialized: JSON.stringify(index) });
+      tx.objectStore(BM25_STORE).put({
+        bookHash,
+        serialized: JSON.stringify(index),
+        version: BM25_VERSION,
+      });
       tx.oncomplete = () => {
         this.indexCache.set(bookHash, index);
         resolve();
@@ -199,24 +198,28 @@ class AIStore {
   private async loadBM25Index(bookHash: string): Promise<lunr.Index | null> {
     if (this.indexCache.has(bookHash)) return this.indexCache.get(bookHash)!;
     const db = await this.openDB();
-    return new Promise((resolve, reject) => {
-      const req = db.transaction(BM25_STORE, 'readonly').objectStore(BM25_STORE).get(bookHash);
-      req.onsuccess = () => {
-        const data = req.result as { serialized: string } | undefined;
-        if (!data) {
-          resolve(null);
-          return;
-        }
-        try {
-          const index = lunr.Index.load(JSON.parse(data.serialized));
-          this.indexCache.set(bookHash, index);
-          resolve(index);
-        } catch {
-          resolve(null);
-        }
-      };
-      req.onerror = () => reject(req.error);
-    });
+    const data = await new Promise<{ serialized: string; version?: number } | undefined>(
+      (resolve, reject) => {
+        const req = db.transaction(BM25_STORE, 'readonly').objectStore(BM25_STORE).get(bookHash);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      },
+    );
+    if (!data) return null;
+    if (data.version === BM25_VERSION) {
+      try {
+        const index = lunr.Index.load(JSON.parse(data.serialized));
+        this.indexCache.set(bookHash, index);
+        return index;
+      } catch {
+        return null;
+      }
+    }
+    // Built with an older tokenization: rebuild from the stored chunks.
+    const chunks = await this.getChunks(bookHash);
+    if (chunks.length === 0) return null;
+    await this.saveBM25Index(bookHash, chunks);
+    return this.indexCache.get(bookHash) ?? null;
   }
 
   async vectorSearch(
@@ -256,7 +259,7 @@ class AIStore {
     const chunks = await this.getChunks(bookHash);
     const chunkMap = new Map(chunks.map((c) => [c.id, c]));
     try {
-      const results = index.search(query);
+      const results = index.search(lexicalQuery(query));
       const scored: ScoredChunk[] = [];
       for (const result of results) {
         const chunk = chunkMap.get(result.ref);
