@@ -2521,18 +2521,20 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     setShowAnnotPopup(false);
     const bookHash = bookKey.split('-')[0] || '';
     const intro = mode === 'explain' ? _('Explain this passage') : _('Ask about this passage');
-    useAIPromptStore.getState().setPrompt({
-      bookHash,
-      text: buildSelectionPrompt(selection.text.trim(), intro),
-      send: mode === 'explain',
-    });
     const { activeConversationId, activeConversationBookHash } = useAIChatStore.getState();
     const reuseChat = !!activeConversationId && activeConversationBookHash === bookHash;
+    // The prompt is set only after the chat is open and its conversation exists;
+    // otherwise the chat takes it before the new conversation swaps the message box.
     await openAIInNotebook(
       reuseChat
         ? {}
         : { bookHash, newConversationTitle: `Chat about ${bookData.book?.title ?? ''}` },
     );
+    useAIPromptStore.getState().setPrompt({
+      bookHash,
+      text: buildSelectionPrompt(selection.text.trim(), intro),
+      send: mode === 'explain',
+    });
   };
 
   const handleTranslation = () => {
