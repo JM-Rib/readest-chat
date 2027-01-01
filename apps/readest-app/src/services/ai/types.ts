@@ -64,6 +64,8 @@ export interface TextChunk {
   text: string;
   embedding?: number[];
   pageNumber: number; // page number using Readest's 1500 chars/page formula
+  /** CFI of the chunk's first character; lets a citation jump to the passage. */
+  cfi?: string;
 }
 
 export interface ScoredChunk extends TextChunk {

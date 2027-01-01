@@ -1,7 +1,9 @@
 import { embed, embedMany } from 'ai';
 import { checkBookIndexAbort, runBookIndex, withRequestSignal } from './bookIndexJobs';
 import { aiStore } from './storage/aiStore';
-import { chunkSection, extractTextFromDocument } from './utils/chunker';
+import { chunkSection as chunkSectionCfi } from '../reedy/retrieval/CfiChunker';
+import type { ChunkRow } from '../reedy/db/types';
+import { extractTextFromDocument, SIZE_PER_PAGE } from './utils/chunker';
 import { withRetry, AI_TIMEOUTS, AI_RETRY_CONFIGS } from './utils/retry';
 import { getAIProvider } from './providers';
 import { aiLogger } from './logger';
@@ -55,6 +57,24 @@ function getChapterTitle(toc: TOCItem[] | undefined, sectionIndex: number): stri
     if (toc[i]!.id <= sectionIndex) return toc[i]!.label;
   }
   return toc[0]?.label || `Section ${sectionIndex + 1}`;
+}
+
+function chunkSectionWithCfi(
+  doc: Document,
+  sectionIndex: number,
+  chapterTitle: string,
+  bookHash: string,
+  cumulativeSizeBeforeSection: number,
+): TextChunk[] {
+  return chunkSectionCfi(doc, sectionIndex, chapterTitle, bookHash).map((row: ChunkRow) => ({
+    id: row.id,
+    bookHash,
+    sectionIndex,
+    chapterTitle,
+    text: row.text,
+    pageNumber: Math.floor((cumulativeSizeBeforeSection + row.positionIndex) / SIZE_PER_PAGE),
+    cfi: row.startCfi,
+  }));
 }
 
 function withEmbeddingRetry<T>(
@@ -126,8 +146,8 @@ async function indexBookInternal(
         const doc = await section.createDocument();
         const text = extractTextFromDocument(doc);
         if (text.length < 100) continue;
-        const sectionChunks = chunkSection(
-          text,
+        const sectionChunks = chunkSectionWithCfi(
+          doc,
           i,
           getChapterTitle(toc, i),
           bookHash,
@@ -184,7 +204,9 @@ async function indexBookInternal(
       aiLogger.embedding.complete(embedded, allChunks.length, allChunks[0]!.embedding?.length || 0);
     } catch (e) {
       aiLogger.embedding.error('batch', (e as Error).message);
-      throw e;
+      // A provider without an embeddings route (the copilot bridge) keeps keyword search only.
+      if ((e as { statusCode?: number }).statusCode !== 404) throw e;
+      for (const chunk of allChunks) chunk.embedding = undefined;
     }
 
     onProgress?.({ current: 0, total: 2, phase: 'indexing' });

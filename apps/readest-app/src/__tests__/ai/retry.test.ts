@@ -63,6 +63,14 @@ describe('withRetry', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  test('should not retry a client error such as a missing endpoint', async () => {
+    const fn = vi.fn(async () => {
+      throw Object.assign(new Error('Not Found'), { statusCode: 404 });
+    });
+    await expect(withRetry(fn, { maxRetries: 3, baseDelayMs: 1 })).rejects.toThrow('Not Found');
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
   test('should call onRetry callback', async () => {
     const onRetry = vi.fn();
     const fn = vi.fn().mockRejectedValueOnce(new Error('fail')).mockResolvedValue('success');

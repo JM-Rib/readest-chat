@@ -400,9 +400,8 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
     setIndexed(false);
   }, [bookHash, appService, backend, _]);
 
-  // Navigate the reader to a clicked source's CFI. Legacy backend chunks have
-  // no CFI so the Thread component renders them as static rows — only Reedy
-  // sources are clickable in M1.10.
+  // Navigate the reader to a clicked source's CFI. Sources without a CFI (books
+  // indexed before CFIs were stored) render as static rows.
   const handleSourceClick = useCallback(
     (source: SourceItem) => {
       if (!source.cfi) return;

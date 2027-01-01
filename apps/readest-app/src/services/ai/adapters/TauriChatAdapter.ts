@@ -178,7 +178,7 @@ function chunksToRetrieved(chunks: ScoredChunk[]): RetrievedChunk[] {
   return chunks.map((c) => ({
     id: c.id,
     bookHash: c.bookHash,
-    cfi: '', // legacy chunks have no CFI; UI in M1.10 hides the link when cfi is empty
+    cfi: c.cfi ?? '', // empty for chunks indexed before CFIs were stored; the link is hidden then
     endCfi: '',
     sectionIndex: c.sectionIndex,
     chapterTitle: c.chapterTitle ?? null,

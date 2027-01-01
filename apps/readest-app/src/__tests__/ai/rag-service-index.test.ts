@@ -181,3 +181,33 @@ test('aborts every timed-out query embedding before falling back to BM25', async
     vi.useRealTimers();
   }
 });
+
+// The copilot bridge has no /embeddings route: indexing keeps keyword search only.
+test('indexes keyword-only when the embeddings endpoint answers 404', async () => {
+  const missing = Object.assign(new Error('Not Found'), {
+    name: 'AI_APICallError',
+    statusCode: 404,
+  });
+  vi.mocked(embedMany).mockRejectedValue(missing);
+
+  await indexBook(bookDoc, 'no-embeddings-book', { ...settings, provider: 'openrouter' });
+
+  expect(aiStore.saveChunks).toHaveBeenCalledTimes(1);
+  const [chunks] = vi.mocked(aiStore.saveChunks).mock.calls[0]!;
+  expect(chunks.length).toBeGreaterThan(0);
+  expect(chunks.every((c) => c.embedding === undefined)).toBe(true);
+  expect(aiStore.saveBM25Index).toHaveBeenCalledTimes(1);
+  expect(embedMany).toHaveBeenCalledTimes(1);
+});
+
+test('stores a CFI with each chunk so a citation can jump to it', async () => {
+  vi.mocked(embedMany).mockImplementation(
+    async ({ values }) => ({ embeddings: values.map(() => [1, 0]) }) as never,
+  );
+
+  await indexBook(bookDoc, 'cfi-book', settings);
+
+  const [chunks] = vi.mocked(aiStore.saveChunks).mock.calls[0]!;
+  expect(chunks.length).toBeGreaterThan(0);
+  expect(chunks[0]!.cfi).toMatch(/^epubcfi\(\/6\/2!/);
+});

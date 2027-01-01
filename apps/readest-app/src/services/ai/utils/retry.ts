@@ -26,8 +26,11 @@ export async function withRetry<T>(
     } catch (error) {
       lastError = error as Error;
 
-      // don't retry on abort
+      // don't retry on abort or on a client error: the request will fail the same way
       if (lastError.name === 'AbortError' || opts.signal?.aborted) throw lastError;
+      const status = (lastError as { statusCode?: number }).statusCode;
+      if (status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429)
+        throw lastError;
 
       if (attempt < opts.maxRetries) {
         const delay = Math.min(opts.baseDelayMs * Math.pow(2, attempt), opts.maxDelayMs);
