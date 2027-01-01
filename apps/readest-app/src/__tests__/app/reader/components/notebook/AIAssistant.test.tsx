@@ -13,7 +13,11 @@ const chat = vi.hoisted(() => ({
   addMessage: vi.fn(async () => {}),
   clearActiveConversation: vi.fn(),
 }));
-const book = vi.hoisted(() => ({ data: null as { bookDoc: object } | null, indexed: true }));
+const book = vi.hoisted(() => ({
+  data: null as { bookDoc: object } | null,
+  indexed: true,
+  indexCalls: 0,
+}));
 // One settings object for every render, as the store hands out.
 const settingsState = vi.hoisted(() => ({ settings: { aiSettings: { enabled: true } } }));
 
@@ -72,7 +76,9 @@ vi.mock('@/services/ai/adapters', () => ({
     async isIndexed() {
       return book.indexed;
     }
-    async indexBook() {}
+    async indexBook() {
+      book.indexCalls += 1;
+    }
   },
   ReedyBackend: class {},
   ReedySourceStore: class {
@@ -101,6 +107,7 @@ afterEach(() => {
   chat.clearActiveConversation.mockClear();
   book.data = null;
   book.indexed = true;
+  book.indexCalls = 0;
 });
 
 // Enter sends only once the composer has re-rendered with the typed text. The
@@ -169,6 +176,15 @@ it('offers Start Indexing again when the index was dropped while indexing', asyn
 
   expect(screen.queryByPlaceholderText('Ask about this book...')).toBeNull();
   expect(screen.getByText('Start Indexing').tagName).toBe('BUTTON');
+});
+
+it('indexes the book on its own when no embedding model is set', async () => {
+  book.data = { bookDoc: {} };
+  book.indexed = false;
+
+  render(<AIAssistant bookKey='book-1' />);
+
+  await waitFor(() => expect(book.indexCalls).toBe(1));
 });
 
 it('ignores and clears an active conversation belonging to another book', async () => {

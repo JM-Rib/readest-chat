@@ -16,6 +16,7 @@ import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useAIChatStore } from '@/store/aiChatStore';
 import { aiLogger, createTauriAdapter } from '@/services/ai';
+import { shouldAutoIndex } from '@/services/ai/utils/autoIndex';
 import {
   LegacyIdbBackend,
   ReedyBackend,
@@ -392,6 +393,15 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
       setIndexProgress(null);
     }
   }, [bookData?.bookDoc, bookHash, aiSettings]);
+
+  // One automatic attempt per book; a failure falls back to the Start Indexing button.
+  const autoIndexAttemptedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (isLoading || indexed || isIndexing || !aiSettings || !backend) return;
+    if (!shouldAutoIndex(aiSettings) || autoIndexAttemptedFor.current === bookHash) return;
+    autoIndexAttemptedFor.current = bookHash;
+    void handleIndex();
+  }, [isLoading, indexed, isIndexing, aiSettings, backend, bookHash, handleIndex]);
 
   const handleResetIndex = useCallback(async () => {
     if (!appService || !backend) return;
