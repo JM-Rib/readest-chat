@@ -114,7 +114,7 @@ const defaultComponents = memoizeMarkdownComponents({
   pre: ({ className, ...props }) => (
     <pre
       className={cn(
-        'overflow-x-auto rounded-b-lg rounded-t-none bg-zinc-900 p-4 text-sm text-zinc-100',
+        'eink-bordered overflow-x-auto rounded-b-lg rounded-t-none bg-base-200 p-4 text-sm text-base-content',
         className,
       )}
       {...props}
