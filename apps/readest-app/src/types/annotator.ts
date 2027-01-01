@@ -14,7 +14,9 @@ export type AnnotationToolType =
   | 'proofread'
   | 'share'
   | 'shareqr'
-  | 'quotecard';
+  | 'quotecard'
+  | 'explain'
+  | 'ask';
 
 // A toolbar entry: a tool, or a separator that groups the tools around it.
 export type AnnotationToolbarItem = AnnotationToolType | 'separator';

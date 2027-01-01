@@ -22,6 +22,10 @@ import { getBookProgress, useBookProgress } from '@/store/readerProgressStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useNotebookStore } from '@/store/notebookStore';
+import { useAIChatStore } from '@/store/aiChatStore';
+import { useAIPromptStore } from '@/store/aiPromptStore';
+import useOpenAIInNotebook from '@/app/reader/hooks/useOpenAIInNotebook';
+import { buildSelectionPrompt } from '@/services/ai/utils/selectionPrompt';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useDictionaryDockStore } from '@/store/dictionaryDockStore';
 import { saveSysSettings } from '@/helpers/settings';
@@ -270,6 +274,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const getViewsById = useReaderStore((s) => s.getViewsById);
   const getViewSettings = useReaderStore((s) => s.getViewSettings);
   const { setNotebookVisible, setNotebookActiveTab } = useNotebookStore();
+  const { openAIInNotebook } = useOpenAIInNotebook();
   const { clearBooknotesNav, isSideBarVisible } = useSidebarStore();
   const { listenToNativeTouchEvents } = useDeviceControlStore();
   const { loadCustomDictionaries } = useCustomDictionaryStore();
@@ -2509,6 +2514,27 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     handleDismissPopupShowToolbar();
   };
 
+  // Opens the notebook's AI tab with the passage. "explain" sends it; "ask"
+  // leaves it in the message box for the reader to finish.
+  const handleTutor = async (mode: 'explain' | 'ask') => {
+    if (!selection || !selection.text.trim()) return;
+    setShowAnnotPopup(false);
+    const bookHash = bookKey.split('-')[0] || '';
+    const intro = mode === 'explain' ? _('Explain this passage') : _('Ask about this passage');
+    useAIPromptStore.getState().setPrompt({
+      bookHash,
+      text: buildSelectionPrompt(selection.text.trim(), intro),
+      send: mode === 'explain',
+    });
+    const { activeConversationId, activeConversationBookHash } = useAIChatStore.getState();
+    const reuseChat = !!activeConversationId && activeConversationBookHash === bookHash;
+    await openAIInNotebook(
+      reuseChat
+        ? {}
+        : { bookHash, newConversationTitle: `Chat about ${bookData.book?.title ?? ''}` },
+    );
+  };
+
   const handleTranslation = () => {
     if (!selection || !selection.text) return;
     setShowAnnotPopup(false);
@@ -3306,6 +3332,20 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         return { tooltipText: _(label), Icon, onClick: handleShareQR };
       case 'quotecard':
         return { tooltipText: _(label), Icon, onClick: () => void handleQuoteCard() };
+      case 'explain':
+        return {
+          tooltipText: _(label),
+          Icon,
+          onClick: () => void handleTutor('explain'),
+          disabled: !settings.aiSettings?.enabled || !selection?.text?.trim(),
+        };
+      case 'ask':
+        return {
+          tooltipText: _(label),
+          Icon,
+          onClick: () => void handleTutor('ask'),
+          disabled: !settings.aiSettings?.enabled || !selection?.text?.trim(),
+        };
       default:
         return null;
     }

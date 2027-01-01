@@ -29,6 +29,8 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'share',
   'shareqr',
   'quotecard',
+  'explain',
+  'ask',
 ];
 
 // Default toolbar: the eight pre-existing tools in their original order.

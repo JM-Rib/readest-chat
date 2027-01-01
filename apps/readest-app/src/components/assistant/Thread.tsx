@@ -35,6 +35,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/utils/tailwind';
 import type { SourceItem } from '@/services/ai/adapters/reedySourceStore';
+import { classifyTutorError } from '@/services/ai/utils/tutorError';
+import { useTranslation } from '@/hooks/useTranslation';
 
 interface ThreadProps {
   sources?: SourceItem[];
@@ -290,6 +292,16 @@ interface AssistantMessageProps {
 }
 
 const AssistantMessage: FC<AssistantMessageProps> = ({ sources = [], onSourceClick }) => {
+  const _ = useTranslation();
+  const errorKind = useAssistantState((s) =>
+    s.message.status?.type === 'incomplete' ? classifyTutorError(s.message.status.error) : null,
+  );
+  const errorText = {
+    offline: _('The tutor is unreachable. Reading and highlights still work.'),
+    auth: _('The tutor refused the access token. Check the AI settings.'),
+    quota: _('The tutor quota is reached. Try again later.'),
+    other: _('The tutor could not answer. Try again.'),
+  };
   return (
     <MessagePrimitive.Root className='group/message animate-in fade-in slide-in-from-bottom-1 relative mx-auto mb-1 flex w-full flex-col pb-0.5 duration-200'>
       <div className='flex flex-col items-start'>
@@ -297,6 +309,7 @@ const AssistantMessage: FC<AssistantMessageProps> = ({ sources = [], onSourceCli
           <div className='prose prose-xs text-base-content [&_*]:text-base-content! [&_a]:text-primary! [&_code]:text-base-content! select-text text-sm'>
             <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
           </div>
+          {errorKind && <p className='text-base-content/60 mt-1 text-sm'>{errorText[errorKind]}</p>}
         </div>
 
         <AssistantIf condition={(s) => s.message.status?.type !== 'running'}>

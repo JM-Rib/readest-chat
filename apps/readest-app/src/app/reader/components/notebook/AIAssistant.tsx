@@ -15,6 +15,7 @@ import { useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useAIChatStore } from '@/store/aiChatStore';
+import { useAIPromptStore } from '@/store/aiPromptStore';
 import { aiLogger, createTauriAdapter } from '@/services/ai';
 import { shouldAutoIndex } from '@/services/ai/utils/autoIndex';
 import {
@@ -205,6 +206,7 @@ const AIAssistantChat = ({
       hasActiveConversation={
         !!scopedConversationId && (scopedMessages.length > 0 || scopedLoadingHistory)
       }
+      bookHash={bookHash}
       sourceStore={sourceStore}
       currentTurnId={currentTurnId}
       onSourceClick={onSourceClick}
@@ -218,6 +220,7 @@ const AIAssistantWithRuntime = ({
   onResetIndex,
   isLoadingHistory,
   hasActiveConversation,
+  bookHash,
   sourceStore,
   currentTurnId,
   onSourceClick,
@@ -227,6 +230,7 @@ const AIAssistantWithRuntime = ({
   onResetIndex: () => void;
   isLoadingHistory: boolean;
   hasActiveConversation: boolean;
+  bookHash: string;
   sourceStore: ReedySourceStore;
   currentTurnId: string | null;
   onSourceClick?: (source: SourceItem) => void;
@@ -243,6 +247,7 @@ const AIAssistantWithRuntime = ({
         onResetIndex={onResetIndex}
         isLoadingHistory={isLoadingHistory}
         hasActiveConversation={hasActiveConversation}
+        bookHash={bookHash}
         sourceStore={sourceStore}
         currentTurnId={currentTurnId}
         onSourceClick={onSourceClick}
@@ -255,6 +260,7 @@ const ThreadWrapper = ({
   onResetIndex,
   isLoadingHistory,
   hasActiveConversation,
+  bookHash,
   sourceStore,
   currentTurnId,
   onSourceClick,
@@ -262,6 +268,7 @@ const ThreadWrapper = ({
   onResetIndex: () => void;
   isLoadingHistory: boolean;
   hasActiveConversation: boolean;
+  bookHash: string;
   sourceStore: ReedySourceStore;
   currentTurnId: string | null;
   onSourceClick?: (source: SourceItem) => void;
@@ -271,6 +278,19 @@ const ThreadWrapper = ({
   );
   const assistantRuntime = useAssistantRuntime();
   const { setActiveConversation } = useAIChatStore();
+  const pendingPrompt = useAIPromptStore((s) => s.prompt);
+
+  // A passage sent from the reader: "explain" is sent, "ask" waits in the box.
+  useEffect(() => {
+    if (!pendingPrompt || pendingPrompt.bookHash !== bookHash) return;
+    useAIPromptStore.getState().clearPrompt();
+    const thread = assistantRuntime.thread;
+    if (pendingPrompt.send) {
+      thread.append({ role: 'user', content: [{ type: 'text', text: pendingPrompt.text }] });
+    } else {
+      thread.composer.setText(pendingPrompt.text);
+    }
+  }, [pendingPrompt, bookHash, assistantRuntime]);
 
   // Subscribe to the active turn's slot in the source store. Replaces the
   // pre-Reedy 500ms poll over a module-global lastSources (per plan §M1.7).

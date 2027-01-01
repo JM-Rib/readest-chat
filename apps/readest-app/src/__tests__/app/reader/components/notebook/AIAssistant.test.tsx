@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AIMessage } from '@/services/ai/types';
 import AIAssistant from '@/app/reader/components/notebook/AIAssistant';
+import { useAIPromptStore } from '@/store/aiPromptStore';
 
 const chat = vi.hoisted(() => ({
   activeConversationId: 'saved-chat' as string | null,
@@ -176,6 +177,15 @@ it('offers Start Indexing again when the index was dropped while indexing', asyn
 
   expect(screen.queryByPlaceholderText('Ask about this book...')).toBeNull();
   expect(screen.getByText('Start Indexing').tagName).toBe('BUTTON');
+});
+
+it('puts a passage sent from the reader in the message box', async () => {
+  useAIPromptStore.getState().setPrompt({ bookHash: 'book', text: '> a passage', send: false });
+
+  render(<AIAssistant bookKey='book-1' />);
+
+  await waitFor(() => expect((messageBox() as HTMLTextAreaElement).value).toBe('> a passage'));
+  expect(useAIPromptStore.getState().prompt).toBeNull();
 });
 
 it('indexes the book on its own when no embedding model is set', async () => {

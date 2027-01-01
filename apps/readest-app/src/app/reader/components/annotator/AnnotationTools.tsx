@@ -6,7 +6,15 @@ import { FiShare } from 'react-icons/fi';
 import { MdQrCode2 } from 'react-icons/md';
 import { FiImage } from 'react-icons/fi';
 import { PiHighlighterFill } from 'react-icons/pi';
-import { LuBookA, LuBookOpenText, LuBookPlus, LuScanSearch, LuSparkles } from 'react-icons/lu';
+import {
+  LuBookA,
+  LuBookOpenText,
+  LuBookPlus,
+  LuGraduationCap,
+  LuMessageSquareText,
+  LuScanSearch,
+  LuSparkles,
+} from 'react-icons/lu';
 import { BsPencilSquare } from 'react-icons/bs';
 import { BsTranslate } from 'react-icons/bs';
 import { FaHeadphones } from 'react-icons/fa6';
@@ -143,6 +151,18 @@ export const annotationToolButtons = createAnnotationToolButtons([
     label: _('Quote Card'),
     tooltip: _('Create a quote card image from the selection'),
     Icon: FiImage,
+  },
+  {
+    type: 'explain',
+    label: _('Explain'),
+    tooltip: _('Explain the selected text with the AI tutor'),
+    Icon: LuGraduationCap,
+  },
+  {
+    type: 'ask',
+    label: _('Ask the Tutor'),
+    tooltip: _('Ask the AI tutor about the selected text'),
+    Icon: LuMessageSquareText,
   },
 ]);
 

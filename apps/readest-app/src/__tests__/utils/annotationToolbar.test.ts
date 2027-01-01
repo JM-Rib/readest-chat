@@ -78,6 +78,8 @@ describe('annotationToolbar helpers', () => {
       'share',
       'shareqr',
       'quotecard',
+      'explain',
+      'ask',
     ]);
   });
 
