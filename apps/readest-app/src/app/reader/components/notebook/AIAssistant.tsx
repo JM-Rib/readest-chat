@@ -288,7 +288,16 @@ const ThreadWrapper = ({
     if (pendingPrompt.send) {
       thread.append({ role: 'user', content: [{ type: 'text', text: pendingPrompt.text }] });
     } else {
-      thread.composer.setText(pendingPrompt.text);
+      // Two blank lines after the quote, and the caret lands there, ready to type.
+      thread.composer.setText(`${pendingPrompt.text}\n\n`);
+      requestAnimationFrame(() => {
+        const input = document.querySelector<HTMLTextAreaElement>(
+          'textarea[placeholder="Ask about this book..."]',
+        );
+        if (!input) return;
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      });
     }
   }, [pendingPrompt, bookHash, assistantRuntime]);
 

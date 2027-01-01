@@ -184,7 +184,10 @@ it('puts a passage sent from the reader in the message box', async () => {
 
   render(<AIAssistant bookKey='book-1' />);
 
-  await waitFor(() => expect((messageBox() as HTMLTextAreaElement).value).toBe('> a passage'));
+  await waitFor(() => expect((messageBox() as HTMLTextAreaElement).value).toBe('> a passage\n\n'));
+  const input = messageBox() as HTMLTextAreaElement;
+  await waitFor(() => expect(document.activeElement).toBe(input));
+  expect(input.selectionStart).toBe(input.value.length);
   expect(useAIPromptStore.getState().prompt).toBeNull();
 });
 
