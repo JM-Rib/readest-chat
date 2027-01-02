@@ -6,6 +6,8 @@ import { AssistantTextPart, UserTextPart } from './parts/TextPart';
 import { ToolCallPart } from './parts/ToolCallPart';
 import { CitationPart } from './parts/CitationPart';
 import { AbortPart, ErrorPart } from './parts/StatusParts';
+import { AnswerSpeechButton } from '@/components/assistant/AnswerSpeechButton';
+import { answerText } from '@/services/ai/answerSpeech';
 
 /**
  * One row in the agent thread. User messages render as a single text
@@ -39,6 +41,11 @@ export const MessageCard = memo(function MessageCard({
         {message.parts.map((part, i) => (
           <PartDispatcher key={partKey(part, i)} part={part} onSourceClick={onSourceClick} />
         ))}
+        {answerText(message.parts) && (
+          <div className='flex'>
+            <AnswerSpeechButton id={message.id} text={answerText(message.parts)} />
+          </div>
+        )}
         {message.finishReason === 'error' && message.parts.every((p) => p.type !== 'error') && (
           <ErrorPart part={{ type: 'error', kind: 'unknown', message: 'Turn ended in error.' }} />
         )}

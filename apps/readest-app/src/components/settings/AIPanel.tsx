@@ -75,6 +75,7 @@ const AIPanel: React.FC = () => {
   const aiSettings: AISettings = settings?.aiSettings ?? DEFAULT_AI_SETTINGS;
 
   const [enabled, setEnabled] = useState(aiSettings.enabled);
+  const [autoReadAnswers, setAutoReadAnswers] = useState(aiSettings.autoReadAnswers ?? false);
   const [reedyEnabled, setReedyEnabled] = useState(aiSettings.reedy?.enabled ?? false);
   const [reedyAgentRuntime, setReedyAgentRuntime] = useState(
     (aiSettings.reedy?.runtime ?? 'mvp') === 'agent',
@@ -214,6 +215,14 @@ const AIPanel: React.FC = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
+
+  useEffect(() => {
+    if (!isMounted.current) return;
+    if (autoReadAnswers !== (aiSettings.autoReadAnswers ?? false)) {
+      saveAiSetting('autoReadAnswers', autoReadAnswers);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoReadAnswers]);
 
   useEffect(() => {
     if (!isMounted.current) return;
@@ -410,6 +419,11 @@ const AIPanel: React.FC = () => {
           label={_('Enable AI Assistant')}
           checked={enabled}
           onChange={() => setEnabled(!enabled)}
+        />
+        <SettingsSwitchRow
+          label={_('Read new answers aloud')}
+          checked={autoReadAnswers}
+          onChange={() => setAutoReadAnswers(!autoReadAnswers)}
         />
       </BoxedList>
 

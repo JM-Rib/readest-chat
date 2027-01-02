@@ -182,6 +182,44 @@ export const getNativeClient = (): NativeTTSClient => {
   return (nativeClient ??= new NativeTTSClient());
 };
 
+export const isReadingPlaying = (): boolean =>
+  asTTSController(ttsSessionManager.getActiveSession()?.controller)?.state === 'playing';
+
+// Synthesizes the preview's audio for the engines that produce audio (not the
+// system voices); `signal` cancels Readest Voice's request.
+export const synthesizeVoicePreview = async (
+  preview: VoicePreview,
+  signal: AbortSignal,
+  customServices: () => CustomTTSService[] = () => [],
+): Promise<ArrayBuffer> => {
+  const { engine, voiceId, lang, text } = preview;
+  if (engine === EDGE_TTS_ENGINE) return synthesizeEdge(preview);
+  if (engine === READEST_TTS_ENGINE) {
+    return fetchReadestVoicePreview({ text, voice: voiceId, lang }, signal);
+  }
+  if (engine === CUSTOM_TTS_PROVIDER_ID) {
+    const provider = new OpenAICompatibleSpeechProvider(customServices, async () => true);
+    return (await provider.synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)).audio;
+  }
+  if (engine === NEUTTS_PROVIDER_ID) {
+    const provider = new NeuTTSProvider();
+    try {
+      return (await provider.synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)).audio;
+    } finally {
+      // Frees the model; a reading session opens it again when it goes on.
+      await provider.shutdown();
+    }
+  }
+  throw new Error(`No preview for ${engine}`);
+};
+
+export const playSynthesizedPreview = (
+  data: ArrayBuffer,
+  rate: number,
+  signal: AbortSignal,
+  onStart: () => void = () => {},
+): Promise<void> => (signal.aborted ? Promise.resolve() : playAudio(data, rate, signal, onStart));
+
 // Plays the preview until it ends or `signal` aborts, calling `onStart` as it
 // becomes audible; throws the engine's error (for Readest Voice, the route's
 // code, e.g. DAILY_QUOTA_EXCEEDED).
@@ -191,11 +229,11 @@ export const playVoicePreview = async (
   {
     onStart = () => {},
     customServices = () => [],
-  }: { onStart?: () => void; customServices?: () => CustomTTSService[] } = {},
+    rate = getPlayerRate(),
+  }: { onStart?: () => void; customServices?: () => CustomTTSService[]; rate?: number } = {},
 ): Promise<void> => {
   if (signal.aborted) return;
   const { engine, voiceId, lang, text } = preview;
-  const rate = getPlayerRate();
   if (engine === WEB_SPEECH_ENGINE) {
     onStart();
     return speakWebSpeech(preview, rate, signal);
@@ -204,25 +242,6 @@ export const playVoicePreview = async (
     onStart();
     return getNativeClient().preview(voiceId, text, lang, rate, signal);
   }
-  let data: ArrayBuffer;
-  if (engine === EDGE_TTS_ENGINE) {
-    data = await synthesizeEdge(preview);
-  } else if (engine === READEST_TTS_ENGINE) {
-    data = await fetchReadestVoicePreview({ text, voice: voiceId, lang }, signal);
-  } else if (engine === CUSTOM_TTS_PROVIDER_ID) {
-    const provider = new OpenAICompatibleSpeechProvider(customServices, async () => true);
-    data = (await provider.synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)).audio;
-  } else if (engine === NEUTTS_PROVIDER_ID) {
-    const provider = new NeuTTSProvider();
-    try {
-      data = (await provider.synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)).audio;
-    } finally {
-      // Frees the model; a reading session opens it again when it goes on.
-      await provider.shutdown();
-    }
-  } else {
-    throw new Error(`No preview for ${engine}`);
-  }
-  if (signal.aborted) return;
-  await playAudio(data, rate, signal, onStart);
+  const data = await synthesizeVoicePreview(preview, signal, customServices);
+  await playSynthesizedPreview(data, rate, signal, onStart);
 };

@@ -37,6 +37,9 @@ import { cn } from '@/utils/tailwind';
 import type { SourceItem } from '@/services/ai/adapters/reedySourceStore';
 import { classifyTutorError } from '@/services/ai/utils/tutorError';
 import { useTranslation } from '@/hooks/useTranslation';
+import { AnswerSpeechButton } from './AnswerSpeechButton';
+import { useAutoReadAnswers } from './useAutoReadAnswers';
+import { answerText } from '@/services/ai/answerSpeech';
 
 interface ThreadProps {
   sources?: SourceItem[];
@@ -116,6 +119,11 @@ export const Thread: FC<ThreadProps> = ({
   const messageCount = useThread((t) => t.messages.length);
   const lastMessageRole = useThread((t) => t.messages.at(-1)?.role);
   const isRunning = useThread((t) => t.isRunning);
+  const latestAnswerKey = useThread((t) => {
+    const last = t.messages.at(-1);
+    return last?.role === 'assistant' ? `${last.id}\u0000${answerText(last.content)}` : '';
+  });
+  useAutoReadAnswers(isRunning, latestAnswerKey);
 
   const showLoading = isLoadingHistory && hasActiveConversation;
 
@@ -296,6 +304,8 @@ const AssistantMessage: FC<AssistantMessageProps> = ({ sources = [], onSourceCli
   const errorKind = useAssistantState((s) =>
     s.message.status?.type === 'incomplete' ? classifyTutorError(s.message.status.error) : null,
   );
+  const messageId = useAssistantState((s) => s.message.id);
+  const messageText = useAssistantState((s) => answerText(s.message.content));
   const errorText = {
     offline: _('The tutor is unreachable. Reading and highlights still work.'),
     auth: _('The tutor refused the access token. Check the AI settings.'),
@@ -377,6 +387,7 @@ const AssistantMessage: FC<AssistantMessageProps> = ({ sources = [], onSourceCli
               <ActionBarPrimitive.Reload className='text-base-content/40 hover:bg-base-200 hover:text-base-content flex size-6 items-center justify-center rounded-full transition-colors'>
                 <RefreshCwIcon className='size-3' />
               </ActionBarPrimitive.Reload>
+              {messageText && <AnswerSpeechButton id={messageId} text={messageText} />}
               <ActionBarPrimitive.Copy className='text-base-content/40 hover:bg-base-200 hover:text-base-content flex size-6 items-center justify-center rounded-full transition-colors'>
                 <AssistantIf condition={({ message }) => message.isCopied}>
                   <CheckIcon className='size-3' />

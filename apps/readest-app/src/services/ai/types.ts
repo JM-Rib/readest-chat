@@ -37,6 +37,8 @@ export interface AISettings {
   spoilerProtection: boolean;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';
+  // Read each new AI answer aloud when it finishes.
+  autoReadAnswers?: boolean;
 
   /**
    * Reedy MVP retrieval (Turso vector + Tantivy FTS + CFI citations).

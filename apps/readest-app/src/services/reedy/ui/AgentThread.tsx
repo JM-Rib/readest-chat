@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { VList, type VListHandle } from 'virtua';
 import type { ReedyMessage } from '../store/reedyStore';
 import { MessageCard } from './MessageCard';
+import { useAutoReadAnswers } from '@/components/assistant/useAutoReadAnswers';
+import { answerText } from '@/services/ai/answerSpeech';
 
 /**
  * Virtua-virtualized thread scroller (Phase 4.2.b).
@@ -26,6 +28,11 @@ export function AgentThread({
 }) {
   const ref = useRef<VListHandle>(null);
   const [autoScroll, setAutoScroll] = useState(true);
+  const last = messages.at(-1);
+  useAutoReadAnswers(
+    isRunning,
+    last?.role === 'assistant' ? `${last.id}\u0000${answerText(last.parts)}` : '',
+  );
 
   // Pin to the bottom whenever the message count grows (new turn, new
   // assistant message, new structural part) AND we're in autoScroll mode.
